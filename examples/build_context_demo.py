@@ -1,0 +1,78 @@
+"""Small demo for the first ContextOps milestone."""
+
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from contextops.core.models import (
+    AttentionRole,
+    ContextQuery,
+    ContextScope,
+    ContextSource,
+    ContextType,
+)
+from contextops.core.registry import ContextRegistry
+
+
+def build_demo_registry() -> ContextRegistry:
+    return ContextRegistry(
+        [
+            ContextSource(
+                id="rule_api_compat",
+                type=ContextType.RULE,
+                scope=ContextScope.PROJECT,
+                category="api_contract",
+                importance=0.95,
+                recency=0.4,
+                attention_role=AttentionRole.FRONT_ANCHOR,
+                source_uri="docs/api_contract.md",
+                content="Do not change the public payment API without an explicit migration note.",
+            ),
+            ContextSource(
+                id="doc_payment_retry",
+                type=ContextType.DOC,
+                scope=ContextScope.PROJECT,
+                category="payment_retry",
+                importance=0.8,
+                recency=0.6,
+                attention_role=AttentionRole.MIDDLE_SUPPORT,
+                source_uri="docs/payment_retry.md",
+                content="Payment retries use exponential backoff and stop after three attempts.",
+            ),
+            ContextSource(
+                id="state_latest_failure",
+                type=ContextType.TASK_STATE,
+                scope=ContextScope.TASK,
+                category="test_failure",
+                importance=0.9,
+                recency=1.0,
+                attention_role=AttentionRole.BACK_ANCHOR,
+                source_uri="logs/test_failure.txt",
+                content="test_retries_stop_after_three_attempts currently fails on attempt four.",
+            ),
+        ]
+    )
+
+
+def main() -> None:
+    registry = build_demo_registry()
+    query = ContextQuery(
+        task="Fix payment retry logic without changing the public API.",
+        scope=ContextScope.TASK,
+        min_importance=0.75,
+    )
+
+    print("Task:")
+    print(query.task)
+    print()
+    print("Selected context sources:")
+    for source in registry.search(query):
+        role = source.attention_role.value if source.attention_role else "unassigned"
+        print(f"- {source.id} | {source.type.value} | {role} | {source.source_uri}")
+
+
+if __name__ == "__main__":
+    main()

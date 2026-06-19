@@ -1,0 +1,2 @@
+"""Core context engineering primitives."""
+

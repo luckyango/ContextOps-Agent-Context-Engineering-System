@@ -1,0 +1,80 @@
+"""Typed models for context engineering primitives."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from enum import Enum
+from typing import Any
+
+
+class ContextType(str, Enum):
+    """Supported context source categories."""
+
+    RULE = "rule"
+    DOC = "doc"
+    MEMORY = "memory"
+    TASK_STATE = "task_state"
+    TOOL_RESULT = "tool_result"
+    CONVERSATION = "conversation"
+
+
+class ContextScope(str, Enum):
+    """Scope controls where a source should be considered relevant."""
+
+    GLOBAL = "global"
+    PROJECT = "project"
+    SESSION = "session"
+    TASK = "task"
+
+
+class AttentionRole(str, Enum):
+    """Preferred prompt placement based on attention-aware layout."""
+
+    FRONT_ANCHOR = "front_anchor"
+    MIDDLE_SUPPORT = "middle_support"
+    BACK_ANCHOR = "back_anchor"
+
+
+@dataclass(frozen=True)
+class ContextSource:
+    """A typed unit of information that may enter an agent context window."""
+
+    id: str
+    type: ContextType
+    content: str
+    scope: ContextScope = ContextScope.PROJECT
+    category: str = "general"
+    importance: float = 0.5
+    recency: float = 0.5
+    source_uri: str | None = None
+    attention_role: AttentionRole | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+
+    def __post_init__(self) -> None:
+        if not self.id.strip():
+            raise ValueError("ContextSource.id cannot be empty")
+        if not self.content.strip():
+            raise ValueError("ContextSource.content cannot be empty")
+        if not 0.0 <= self.importance <= 1.0:
+            raise ValueError("importance must be between 0.0 and 1.0")
+        if not 0.0 <= self.recency <= 1.0:
+            raise ValueError("recency must be between 0.0 and 1.0")
+
+
+@dataclass(frozen=True)
+class ContextQuery:
+    """Query constraints used by the registry and later retrieval layers."""
+
+    task: str
+    scope: ContextScope | None = None
+    types: tuple[ContextType, ...] = ()
+    categories: tuple[str, ...] = ()
+    min_importance: float = 0.0
+
+    def __post_init__(self) -> None:
+        if not self.task.strip():
+            raise ValueError("ContextQuery.task cannot be empty")
+        if not 0.0 <= self.min_importance <= 1.0:
+            raise ValueError("min_importance must be between 0.0 and 1.0")
