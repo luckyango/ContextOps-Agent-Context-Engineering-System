@@ -19,6 +19,8 @@ the final context window:
 The current version can register context sources, build an attention-aware
 front/middle/back context bundle, plan budget-driven compression actions, and
 execute deterministic extractive compression for items marked `summarize`.
+It also emits provenance records that trace each rendered context item back to
+its source, layout role, budget decision, and compression result.
 
 ## Compression Boundary
 

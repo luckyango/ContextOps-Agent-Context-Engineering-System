@@ -18,6 +18,7 @@ from contextops.core.models import (
 from contextops.core.budgeting import BudgetManager, ContextBudget
 from contextops.core.builder import ContextBuilder, ROLE_LABELS
 from contextops.core.compression_engine import CompressionEngine
+from contextops.core.provenance import ProvenanceTracker
 from contextops.core.registry import ContextRegistry
 
 
@@ -136,6 +137,14 @@ def main() -> None:
     print()
     print("Rendered context bundle:")
     print(builder.render(compressed_bundle))
+    print()
+    print("Provenance trace:")
+    for record in ProvenanceTracker().trace(compressed_bundle):
+        print(
+            f"- {record.source_id}: role={record.attention_role} "
+            f"action={record.action} rendered={record.rendered} "
+            f"source={record.source_uri}"
+        )
 
 
 if __name__ == "__main__":
