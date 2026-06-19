@@ -21,6 +21,8 @@ front/middle/back context bundle, plan budget-driven compression actions, and
 execute deterministic extractive compression for items marked `summarize`.
 It also emits provenance records that trace each rendered context item back to
 its source, layout role, budget decision, and compression result.
+The evaluation lab compares strategies with deterministic checks for required
+sources, attention-aware placement, budget limits, and provenance availability.
 
 ## Compression Boundary
 
@@ -35,4 +37,5 @@ summarizer can be added behind the same interface later.
 ```bash
 python -m unittest discover tests
 python examples/build_context_demo.py
+python examples/eval_demo.py
 ```
