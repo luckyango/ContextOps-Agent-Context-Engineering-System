@@ -43,11 +43,28 @@ def build_demo_registry() -> ContextRegistry:
                 recency=0.6,
                 attention_role=AttentionRole.MIDDLE_SUPPORT,
                 source_uri="docs/payment_retry.md",
+                metadata={"duplicate_score": 0.2},
                 content=(
                     "Payment retries use exponential backoff and stop after three attempts. "
                     "Retryable errors include transient gateway timeouts and temporary network "
                     "failures. Non-retryable errors include invalid payment methods and explicit "
                     "authorization declines."
+                ),
+            ),
+            ContextSource(
+                id="conversation_old_retry_notes",
+                type=ContextType.CONVERSATION,
+                scope=ContextScope.SESSION,
+                category="payment_retry",
+                importance=0.55,
+                recency=0.3,
+                attention_role=AttentionRole.MIDDLE_SUPPORT,
+                source_uri="conversation/session-042",
+                metadata={"lifecycle_stage": "historical"},
+                content=(
+                    "Earlier discussion noted that retry behavior changed after a gateway "
+                    "timeout incident. The notes are useful background but should not crowd "
+                    "out current task state."
                 ),
             ),
             ContextSource(
@@ -70,7 +87,7 @@ def main() -> None:
     query = ContextQuery(
         task="Fix payment retry logic without changing the public API.",
         scope=ContextScope.TASK,
-        min_importance=0.75,
+        min_importance=0.5,
     )
 
     print("Task:")
@@ -104,10 +121,11 @@ def main() -> None:
     print()
     print("Budget decisions:")
     for item in bundle.items:
+        status = "pending_compression" if item.action.value == "summarize" else "ready"
         print(
             f"- {item.source.id}: {item.action.value} "
             f"({item.original_chars} -> {item.final_chars} chars) "
-            f"{item.budget_reason}"
+            f"status={status}. {item.budget_reason}"
         )
     print()
     print("Rendered context bundle:")

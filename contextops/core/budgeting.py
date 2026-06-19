@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from contextops.core.compression import CompressionPolicy, CompressionTrigger
 from contextops.core.models import AttentionRole, ContextAction, ContextBundleItem
 
 
@@ -36,8 +37,13 @@ class ContextBudget:
 class BudgetManager:
     """Applies keep, summarize, or drop decisions to selected bundle items."""
 
-    def __init__(self, budget: ContextBudget) -> None:
+    def __init__(
+        self,
+        budget: ContextBudget,
+        compression_policy: CompressionPolicy | None = None,
+    ) -> None:
         self.budget = budget
+        self.compression_policy = compression_policy or CompressionPolicy()
 
     def apply(self, items: tuple[ContextBundleItem, ...]) -> tuple[ContextBundleItem, ...]:
         role_usage = {role: 0 for role in AttentionRole}
@@ -50,15 +56,28 @@ class BudgetManager:
             role_budget = self.budget.budget_for_role(role)
             projected_role_usage = role_usage[role] + original_chars
             projected_total_usage = total_usage + original_chars
+            compression_decision = self.compression_policy.decide(item)
 
             if self._must_keep(item):
                 action = ContextAction.KEEP
                 final_chars = original_chars
                 reason = "Kept because this item is a high-priority anchor."
+            elif compression_decision.should_compress:
+                action = ContextAction.SUMMARIZE
+                final_chars = self._estimated_summary_chars(original_chars)
+                reason = (
+                    f"Marked for summarization by compression policy "
+                    f"({compression_decision.trigger.value}): "
+                    f"{compression_decision.reason}"
+                )
             elif self._should_summarize(item, projected_role_usage, role_budget):
                 action = ContextAction.SUMMARIZE
                 final_chars = self._estimated_summary_chars(original_chars)
-                reason = "Marked for summarization because it exceeds the budget threshold."
+                reason = (
+                    f"Marked for summarization by compression policy "
+                    f"({CompressionTrigger.BUDGET_PRESSURE.value}): "
+                    "Projected usage exceeds the budget threshold."
+                )
             elif (
                 projected_role_usage <= role_budget
                 and projected_total_usage <= self.budget.total_chars
