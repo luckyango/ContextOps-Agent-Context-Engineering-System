@@ -14,6 +14,7 @@ from contextops.core.builder import ContextBuilder
 from contextops.core.compression_engine import CompressionEngine
 from contextops.core.evaluation import ContextEvaluator, EvaluationScenario
 from contextops.core.models import AttentionRole, ContextBundle, ContextQuery, ContextScope
+from contextops.core.prioritization import ContextPrioritizer
 
 
 def build_baseline_bundle(task: str) -> ContextBundle:
@@ -45,7 +46,11 @@ def main() -> None:
         },
     )
 
-    budgeted_builder = ContextBuilder(registry, BudgetManager(budget))
+    budgeted_builder = ContextBuilder(
+        registry,
+        BudgetManager(budget),
+        ContextPrioritizer(),
+    )
     budgeted_bundle = budgeted_builder.build(query)
     compressed_bundle = CompressionEngine().apply(budgeted_bundle)
 

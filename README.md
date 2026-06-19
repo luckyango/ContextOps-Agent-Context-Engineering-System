@@ -8,6 +8,7 @@ the final context window:
 
 - source registration for rules, docs, memory, task state, tool results, and conversations
 - metadata-aware context retrieval
+- context prioritization beyond raw similarity
 - budget-aware context construction
 - attention-aware layout optimization
 - compression policies and deterministic extractive compression
@@ -23,6 +24,9 @@ It also emits provenance records that trace each rendered context item back to
 its source, layout role, budget decision, and compression result.
 The evaluation lab compares strategies with deterministic checks for required
 sources, attention-aware placement, budget limits, and provenance availability.
+The prioritization engine ranks context candidates with a policy that combines
+lexical relevance, importance, recency, scope fit, attention-role boosts, and
+duplicate penalties.
 
 ## Compression Boundary
 

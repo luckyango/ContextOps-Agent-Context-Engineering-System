@@ -14,6 +14,7 @@ from contextops.core.models import (
 )
 from contextops.core.registry import ContextRegistry
 from contextops.core.budgeting import BudgetManager
+from contextops.core.prioritization import ContextPrioritizer
 
 
 DEFAULT_ATTENTION_ROLES: dict[ContextType, AttentionRole] = {
@@ -40,11 +41,17 @@ class ContextBuilder:
         self,
         registry: ContextRegistry,
         budget_manager: BudgetManager | None = None,
+        prioritizer: ContextPrioritizer | None = None,
     ) -> None:
         self.registry = registry
         self.budget_manager = budget_manager
+        self.prioritizer = prioritizer
 
     def build(self, query: ContextQuery) -> ContextBundle:
+        sources = self.registry.search(query)
+        if self.prioritizer is not None:
+            sources = [item.source for item in self.prioritizer.rank(query, sources)]
+
         items = tuple(
             ContextBundleItem(
                 source=source,

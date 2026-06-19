@@ -18,6 +18,7 @@ from contextops.core.models import (
 from contextops.core.budgeting import BudgetManager, ContextBudget
 from contextops.core.builder import ContextBuilder, ROLE_LABELS
 from contextops.core.compression_engine import CompressionEngine
+from contextops.core.prioritization import ContextPrioritizer
 from contextops.core.provenance import ProvenanceTracker
 from contextops.core.registry import ContextRegistry
 
@@ -95,7 +96,6 @@ def main() -> None:
     print("Task:")
     print(query.task)
     print()
-    print("Selected context sources:")
     budget = ContextBudget(
         total_chars=360,
         role_budgets={
@@ -104,9 +104,20 @@ def main() -> None:
             AttentionRole.BACK_ANCHOR: 120,
         },
     )
-    builder = ContextBuilder(registry, BudgetManager(budget))
+    prioritizer = ContextPrioritizer()
+    builder = ContextBuilder(registry, BudgetManager(budget), prioritizer)
     bundle = builder.build(query)
     compressed_bundle = CompressionEngine().apply(bundle)
+    ranked_context = prioritizer.rank(query, registry.search(query))
+    print("Prioritized candidates:")
+    for candidate in ranked_context:
+        print(
+            f"- {candidate.source.id}: score={candidate.final_score:.2f} "
+            f"relevance={candidate.relevance_score:.2f} "
+            f"reason={candidate.reason}"
+        )
+    print()
+    print("Selected context sources:")
     for item in bundle.items:
         source = item.source
         print(
