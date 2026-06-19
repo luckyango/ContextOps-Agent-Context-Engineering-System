@@ -7,11 +7,13 @@ from contextops.core.models import (
     AttentionRole,
     ContextBundle,
     ContextBundleItem,
+    ContextAction,
     ContextQuery,
     ContextSource,
     ContextType,
 )
 from contextops.core.registry import ContextRegistry
+from contextops.core.budgeting import BudgetManager
 
 
 DEFAULT_ATTENTION_ROLES: dict[ContextType, AttentionRole] = {
@@ -34,8 +36,13 @@ ROLE_LABELS: dict[AttentionRole, str] = {
 class ContextBuilder:
     """Builds attention-aware context bundles from registered sources."""
 
-    def __init__(self, registry: ContextRegistry) -> None:
+    def __init__(
+        self,
+        registry: ContextRegistry,
+        budget_manager: BudgetManager | None = None,
+    ) -> None:
         self.registry = registry
+        self.budget_manager = budget_manager
 
     def build(self, query: ContextQuery) -> ContextBundle:
         items = tuple(
@@ -46,6 +53,8 @@ class ContextBuilder:
             )
             for source in self.registry.search(query)
         )
+        if self.budget_manager is not None:
+            items = self.budget_manager.apply(items)
         return ContextBundle(task=query.task, items=items)
 
     def render(self, bundle: ContextBundle) -> str:
@@ -58,9 +67,12 @@ class ContextBuilder:
 
             lines = [f"# {ROLE_LABELS[role]}"]
             for item in role_items:
+                if item.action == ContextAction.DROP:
+                    continue
                 source = item.source
                 source_uri = f" ({source.source_uri})" if source.source_uri else ""
-                lines.append(f"- [{source.id}]{source_uri} {source.content}")
+                action = f" action={item.action.value}"
+                lines.append(f"- [{source.id}]{source_uri}{action} {source.content}")
             sections.append("\n".join(lines))
 
         return "\n\n".join(sections)

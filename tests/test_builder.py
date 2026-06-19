@@ -74,8 +74,8 @@ class ContextBuilderTests(unittest.TestCase):
         rendered = ContextBuilder(registry).render(bundle)
 
         self.assertLess(rendered.index("# Front Anchor"), rendered.index("# Back Anchor"))
-        self.assertIn("- [rule] Critical rule.", rendered)
-        self.assertIn("- [failure] Latest failure.", rendered)
+        self.assertIn("- [rule] action=keep Critical rule.", rendered)
+        self.assertIn("- [failure] action=keep Latest failure.", rendered)
 
 
 if __name__ == "__main__":

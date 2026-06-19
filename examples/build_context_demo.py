@@ -15,6 +15,7 @@ from contextops.core.models import (
     ContextSource,
     ContextType,
 )
+from contextops.core.budgeting import BudgetManager, ContextBudget
 from contextops.core.builder import ContextBuilder, ROLE_LABELS
 from contextops.core.registry import ContextRegistry
 
@@ -42,7 +43,12 @@ def build_demo_registry() -> ContextRegistry:
                 recency=0.6,
                 attention_role=AttentionRole.MIDDLE_SUPPORT,
                 source_uri="docs/payment_retry.md",
-                content="Payment retries use exponential backoff and stop after three attempts.",
+                content=(
+                    "Payment retries use exponential backoff and stop after three attempts. "
+                    "Retryable errors include transient gateway timeouts and temporary network "
+                    "failures. Non-retryable errors include invalid payment methods and explicit "
+                    "authorization declines."
+                ),
             ),
             ContextSource(
                 id="state_latest_failure",
@@ -71,7 +77,15 @@ def main() -> None:
     print(query.task)
     print()
     print("Selected context sources:")
-    builder = ContextBuilder(registry)
+    budget = ContextBudget(
+        total_chars=360,
+        role_budgets={
+            AttentionRole.FRONT_ANCHOR: 140,
+            AttentionRole.MIDDLE_SUPPORT: 160,
+            AttentionRole.BACK_ANCHOR: 120,
+        },
+    )
+    builder = ContextBuilder(registry, BudgetManager(budget))
     bundle = builder.build(query)
     for item in bundle.items:
         source = item.source
@@ -87,6 +101,14 @@ def main() -> None:
             continue
         ids = ", ".join(item.source.id for item in role_items)
         print(f"- {ROLE_LABELS[role]}: {ids}")
+    print()
+    print("Budget decisions:")
+    for item in bundle.items:
+        print(
+            f"- {item.source.id}: {item.action.value} "
+            f"({item.original_chars} -> {item.final_chars} chars) "
+            f"{item.budget_reason}"
+        )
     print()
     print("Rendered context bundle:")
     print(builder.render(bundle))

@@ -36,6 +36,14 @@ class AttentionRole(str, Enum):
     BACK_ANCHOR = "back_anchor"
 
 
+class ContextAction(str, Enum):
+    """Budget decision for a selected context item."""
+
+    KEEP = "keep"
+    SUMMARIZE = "summarize"
+    DROP = "drop"
+
+
 ATTENTION_ROLE_ORDER: tuple[AttentionRole, ...] = (
     AttentionRole.FRONT_ANCHOR,
     AttentionRole.MIDDLE_SUPPORT,
@@ -94,6 +102,10 @@ class ContextBundleItem:
     source: ContextSource
     attention_role: AttentionRole
     reason: str
+    action: ContextAction = ContextAction.KEEP
+    original_chars: int = 0
+    final_chars: int = 0
+    budget_reason: str = "Within budget."
 
 
 @dataclass(frozen=True)
