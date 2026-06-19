@@ -17,6 +17,7 @@ from contextops.core.models import (
 )
 from contextops.core.budgeting import BudgetManager, ContextBudget
 from contextops.core.builder import ContextBuilder, ROLE_LABELS
+from contextops.core.compression_engine import CompressionEngine
 from contextops.core.registry import ContextRegistry
 
 
@@ -104,6 +105,7 @@ def main() -> None:
     )
     builder = ContextBuilder(registry, BudgetManager(budget))
     bundle = builder.build(query)
+    compressed_bundle = CompressionEngine().apply(bundle)
     for item in bundle.items:
         source = item.source
         print(
@@ -120,16 +122,20 @@ def main() -> None:
         print(f"- {ROLE_LABELS[role]}: {ids}")
     print()
     print("Budget decisions:")
-    for item in bundle.items:
+    for item in compressed_bundle.items:
         status = "pending_compression" if item.action.value == "summarize" else "ready"
+        if item.rendered_content is not None:
+            status = "compressed"
         print(
             f"- {item.source.id}: {item.action.value} "
             f"({item.original_chars} -> {item.final_chars} chars) "
             f"status={status}. {item.budget_reason}"
         )
+        if item.compression_reason:
+            print(f"  compression: {item.compression_reason}")
     print()
     print("Rendered context bundle:")
-    print(builder.render(bundle))
+    print(builder.render(compressed_bundle))
 
 
 if __name__ == "__main__":

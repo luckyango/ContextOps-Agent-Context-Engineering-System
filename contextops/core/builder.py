@@ -72,7 +72,7 @@ class ContextBuilder:
                 source = item.source
                 source_uri = f" ({source.source_uri})" if source.source_uri else ""
                 action = f" action={item.action.value}"
-                lines.append(f"- [{source.id}]{source_uri}{action} {source.content}")
+                lines.append(f"- [{source.id}]{source_uri}{action} {item.content_for_render}")
             sections.append("\n".join(lines))
 
         return "\n\n".join(sections)

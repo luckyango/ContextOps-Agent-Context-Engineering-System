@@ -10,22 +10,23 @@ the final context window:
 - metadata-aware context retrieval
 - budget-aware context construction
 - attention-aware layout optimization
-- compression policies for long, stale, duplicated, or middle-zone context
+- compression policies and deterministic extractive compression
 - provenance tracking for every context bundle item
 - deterministic evaluation demos for comparing context strategies
 
 ## Current Milestone
 
-Milestone 1 adds the core source registry and data model. It gives later modules
-a typed foundation for selecting, scoring, laying out, and auditing context.
+The current version can register context sources, build an attention-aware
+front/middle/back context bundle, plan budget-driven compression actions, and
+execute deterministic extractive compression for items marked `summarize`.
 
 ## Compression Boundary
 
 The Budget Manager and Compression Policy produce a compression plan. They decide
 whether each context item should be kept, summarized, or dropped, and record the
-reason. They do not call an LLM or rewrite the text yet. A later Compression
-Engine will execute `summarize` actions with deterministic and LLM-backed
-summarizers.
+reason. The Compression Engine executes `summarize` actions. The first engine is
+deterministic and extractive so tests and demos remain stable; an LLM-backed
+summarizer can be added behind the same interface later.
 
 ## Local Validation
 

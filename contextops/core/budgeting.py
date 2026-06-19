@@ -101,6 +101,8 @@ class BudgetManager:
                     original_chars=original_chars,
                     final_chars=final_chars,
                     budget_reason=reason,
+                    rendered_content=item.rendered_content,
+                    compression_reason=item.compression_reason,
                 )
             )
 

@@ -106,6 +106,12 @@ class ContextBundleItem:
     original_chars: int = 0
     final_chars: int = 0
     budget_reason: str = "Within budget."
+    rendered_content: str | None = None
+    compression_reason: str | None = None
+
+    @property
+    def content_for_render(self) -> str:
+        return self.rendered_content if self.rendered_content is not None else self.source.content
 
 
 @dataclass(frozen=True)
