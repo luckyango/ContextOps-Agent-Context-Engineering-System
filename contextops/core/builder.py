@@ -1,0 +1,79 @@
+"""Context bundle construction."""
+
+from __future__ import annotations
+
+from contextops.core.models import (
+    ATTENTION_ROLE_ORDER,
+    AttentionRole,
+    ContextBundle,
+    ContextBundleItem,
+    ContextQuery,
+    ContextSource,
+    ContextType,
+)
+from contextops.core.registry import ContextRegistry
+
+
+DEFAULT_ATTENTION_ROLES: dict[ContextType, AttentionRole] = {
+    ContextType.RULE: AttentionRole.FRONT_ANCHOR,
+    ContextType.DOC: AttentionRole.MIDDLE_SUPPORT,
+    ContextType.MEMORY: AttentionRole.MIDDLE_SUPPORT,
+    ContextType.CONVERSATION: AttentionRole.MIDDLE_SUPPORT,
+    ContextType.TASK_STATE: AttentionRole.BACK_ANCHOR,
+    ContextType.TOOL_RESULT: AttentionRole.BACK_ANCHOR,
+}
+
+
+ROLE_LABELS: dict[AttentionRole, str] = {
+    AttentionRole.FRONT_ANCHOR: "Front Anchor",
+    AttentionRole.MIDDLE_SUPPORT: "Middle Support",
+    AttentionRole.BACK_ANCHOR: "Back Anchor",
+}
+
+
+class ContextBuilder:
+    """Builds attention-aware context bundles from registered sources."""
+
+    def __init__(self, registry: ContextRegistry) -> None:
+        self.registry = registry
+
+    def build(self, query: ContextQuery) -> ContextBundle:
+        items = tuple(
+            ContextBundleItem(
+                source=source,
+                attention_role=self._resolve_attention_role(source),
+                reason=self._placement_reason(source),
+            )
+            for source in self.registry.search(query)
+        )
+        return ContextBundle(task=query.task, items=items)
+
+    def render(self, bundle: ContextBundle) -> str:
+        sections = [f"# Task\n{bundle.task}"]
+
+        for role in ATTENTION_ROLE_ORDER:
+            role_items = bundle.items_for_role(role)
+            if not role_items:
+                continue
+
+            lines = [f"# {ROLE_LABELS[role]}"]
+            for item in role_items:
+                source = item.source
+                source_uri = f" ({source.source_uri})" if source.source_uri else ""
+                lines.append(f"- [{source.id}]{source_uri} {source.content}")
+            sections.append("\n".join(lines))
+
+        return "\n\n".join(sections)
+
+    def _resolve_attention_role(self, source: ContextSource) -> AttentionRole:
+        if source.attention_role is not None:
+            return source.attention_role
+        return DEFAULT_ATTENTION_ROLES[source.type]
+
+    def _placement_reason(self, source: ContextSource) -> str:
+        role = self._resolve_attention_role(source)
+        if role == AttentionRole.FRONT_ANCHOR:
+            return "Placed near the front because it carries durable rules or hard constraints."
+        if role == AttentionRole.BACK_ANCHOR:
+            return "Placed near the end because it reflects the latest task state or tool feedback."
+        return "Placed in the middle because it provides supporting evidence or background context."

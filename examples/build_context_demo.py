@@ -8,12 +8,14 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from contextops.core.models import (
+    ATTENTION_ROLE_ORDER,
     AttentionRole,
     ContextQuery,
     ContextScope,
     ContextSource,
     ContextType,
 )
+from contextops.core.builder import ContextBuilder, ROLE_LABELS
 from contextops.core.registry import ContextRegistry
 
 
@@ -69,9 +71,25 @@ def main() -> None:
     print(query.task)
     print()
     print("Selected context sources:")
-    for source in registry.search(query):
-        role = source.attention_role.value if source.attention_role else "unassigned"
-        print(f"- {source.id} | {source.type.value} | {role} | {source.source_uri}")
+    builder = ContextBuilder(registry)
+    bundle = builder.build(query)
+    for item in bundle.items:
+        source = item.source
+        print(
+            f"- {source.id} | {source.type.value} | "
+            f"{item.attention_role.value} | {source.source_uri}"
+        )
+    print()
+    print("Attention-aware layout:")
+    for role in ATTENTION_ROLE_ORDER:
+        role_items = bundle.items_for_role(role)
+        if not role_items:
+            continue
+        ids = ", ".join(item.source.id for item in role_items)
+        print(f"- {ROLE_LABELS[role]}: {ids}")
+    print()
+    print("Rendered context bundle:")
+    print(builder.render(bundle))
 
 
 if __name__ == "__main__":

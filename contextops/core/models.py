@@ -36,6 +36,13 @@ class AttentionRole(str, Enum):
     BACK_ANCHOR = "back_anchor"
 
 
+ATTENTION_ROLE_ORDER: tuple[AttentionRole, ...] = (
+    AttentionRole.FRONT_ANCHOR,
+    AttentionRole.MIDDLE_SUPPORT,
+    AttentionRole.BACK_ANCHOR,
+)
+
+
 @dataclass(frozen=True)
 class ContextSource:
     """A typed unit of information that may enter an agent context window."""
@@ -78,3 +85,23 @@ class ContextQuery:
             raise ValueError("ContextQuery.task cannot be empty")
         if not 0.0 <= self.min_importance <= 1.0:
             raise ValueError("min_importance must be between 0.0 and 1.0")
+
+
+@dataclass(frozen=True)
+class ContextBundleItem:
+    """A selected source placed into a specific context-window region."""
+
+    source: ContextSource
+    attention_role: AttentionRole
+    reason: str
+
+
+@dataclass(frozen=True)
+class ContextBundle:
+    """A renderable context bundle for a single task."""
+
+    task: str
+    items: tuple[ContextBundleItem, ...]
+
+    def items_for_role(self, role: AttentionRole) -> tuple[ContextBundleItem, ...]:
+        return tuple(item for item in self.items if item.attention_role == role)
