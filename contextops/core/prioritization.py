@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from contextops.core.models import AttentionRole, ContextQuery, ContextScope, ContextSource
+from contextops.core.models import AttentionRole, ContextCandidate, ContextQuery, ContextScope
 
 
 @dataclass(frozen=True)
@@ -24,13 +24,17 @@ class PrioritizationWeights:
 class PrioritizedContext:
     """A context source with selection score and explanation."""
 
-    source: ContextSource
+    candidate: ContextCandidate
     final_score: float
     relevance_score: float
     scope_score: float
     attention_score: float
     duplicate_penalty: float
     reason: str
+
+    @property
+    def source_id(self) -> str:
+        return self.candidate.source.id
 
 
 class ContextPrioritizer:
@@ -42,32 +46,32 @@ class ContextPrioritizer:
     def rank(
         self,
         query: ContextQuery,
-        sources: list[ContextSource],
+        candidates: list[ContextCandidate],
     ) -> tuple[PrioritizedContext, ...]:
-        ranked = tuple(self._score(query, source) for source in sources)
+        ranked = tuple(self._score(query, candidate) for candidate in candidates)
         return tuple(
             sorted(
                 ranked,
                 key=lambda item: (
                     item.final_score,
-                    item.source.importance,
-                    item.source.recency,
-                    item.source.created_at,
+                    item.candidate.metadata.base_importance,
+                    item.candidate.metadata.recency,
+                    item.candidate.source.created_at,
                 ),
                 reverse=True,
             )
         )
 
-    def _score(self, query: ContextQuery, source: ContextSource) -> PrioritizedContext:
-        relevance_score = self._lexical_relevance(query.task, source)
-        scope_score = self._scope_score(query.scope, source.scope)
-        attention_score = self._attention_score(source.attention_role)
-        duplicate_penalty = float(source.metadata.get("duplicate_score", 0.0))
+    def _score(self, query: ContextQuery, candidate: ContextCandidate) -> PrioritizedContext:
+        relevance_score = self._lexical_relevance(query.task, candidate)
+        scope_score = self._scope_score(query.scope, candidate.metadata.scope)
+        attention_score = self._attention_score(candidate.metadata.suggested_attention_role)
+        duplicate_penalty = float(candidate.metadata.attributes.get("duplicate_score", 0.0))
 
         final_score = (
             self.weights.relevance * relevance_score
-            + self.weights.importance * source.importance
-            + self.weights.recency * source.recency
+            + self.weights.importance * candidate.metadata.base_importance
+            + self.weights.recency * candidate.metadata.recency
             + self.weights.scope * scope_score
             + self.weights.attention * attention_score
             - self.weights.duplicate_penalty * duplicate_penalty
@@ -75,14 +79,14 @@ class ContextPrioritizer:
         final_score = max(0.0, min(1.0, final_score))
 
         return PrioritizedContext(
-            source=source,
+            candidate=candidate,
             final_score=final_score,
             relevance_score=relevance_score,
             scope_score=scope_score,
             attention_score=attention_score,
             duplicate_penalty=duplicate_penalty,
             reason=self._reason(
-                source,
+                candidate,
                 relevance_score,
                 scope_score,
                 attention_score,
@@ -90,9 +94,11 @@ class ContextPrioritizer:
             ),
         )
 
-    def _lexical_relevance(self, task: str, source: ContextSource) -> float:
+    def _lexical_relevance(self, task: str, candidate: ContextCandidate) -> float:
         task_terms = self._terms(task)
-        context_terms = self._terms(f"{source.category} {source.content}")
+        context_terms = self._terms(
+            f"{candidate.metadata.category} {candidate.source.content}"
+        )
         if not task_terms or not context_terms:
             return 0.0
         overlap = task_terms & context_terms
@@ -133,7 +139,7 @@ class ContextPrioritizer:
 
     def _reason(
         self,
-        source: ContextSource,
+        candidate: ContextCandidate,
         relevance_score: float,
         scope_score: float,
         attention_score: float,
@@ -144,7 +150,7 @@ class ContextPrioritizer:
             signals.append("high lexical relevance")
         elif relevance_score > 0.0:
             signals.append("partial lexical relevance")
-        if source.importance >= 0.85:
+        if candidate.metadata.base_importance >= 0.85:
             signals.append("high importance")
         if scope_score >= 0.8:
             signals.append("strong scope match")

@@ -6,7 +6,7 @@ from contextops.core.models import (
     ContextBundle,
     ContextBundleItem,
     ContextScope,
-    ContextSource,
+    ContextCandidate,
     ContextType,
 )
 from contextops.core.provenance import ProvenanceTracker
@@ -14,7 +14,7 @@ from contextops.core.provenance import ProvenanceTracker
 
 class ProvenanceTrackerTests(unittest.TestCase):
     def test_trace_records_source_layout_budget_and_compression(self) -> None:
-        source = ContextSource(
+        source = ContextCandidate.create(
             id="doc_payment_retry",
             type=ContextType.DOC,
             content="Payment retries use exponential backoff.",
@@ -23,7 +23,7 @@ class ProvenanceTrackerTests(unittest.TestCase):
             source_uri="docs/payment_retry.md",
         )
         item = ContextBundleItem(
-            source=source,
+            candidate=source,
             attention_role=AttentionRole.MIDDLE_SUPPORT,
             reason="Placed in middle as supporting evidence.",
             action=ContextAction.SUMMARIZE,
@@ -48,13 +48,13 @@ class ProvenanceTrackerTests(unittest.TestCase):
         self.assertIsNotNone(record.compression_reason)
 
     def test_trace_marks_dropped_items_as_not_rendered(self) -> None:
-        source = ContextSource(
+        source = ContextCandidate.create(
             id="old_note",
             type=ContextType.MEMORY,
             content="Old note.",
         )
         item = ContextBundleItem(
-            source=source,
+            candidate=source,
             attention_role=AttentionRole.MIDDLE_SUPPORT,
             reason="Low-priority memory.",
             action=ContextAction.DROP,

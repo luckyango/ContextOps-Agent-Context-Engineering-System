@@ -8,8 +8,8 @@ from contextops.core.models import (
     ContextBundle,
     ContextBundleItem,
     ContextAction,
+    ContextCandidate,
     ContextQuery,
-    ContextSource,
     ContextType,
 )
 from contextops.core.registry import ContextRegistry
@@ -48,17 +48,19 @@ class ContextBuilder:
         self.prioritizer = prioritizer
 
     def build(self, query: ContextQuery) -> ContextBundle:
-        sources = self.registry.search(query)
+        candidates = self.registry.search(query)
         if self.prioritizer is not None:
-            sources = [item.source for item in self.prioritizer.rank(query, sources)]
+            candidates = [
+                item.candidate for item in self.prioritizer.rank(query, candidates)
+            ]
 
         items = tuple(
             ContextBundleItem(
-                source=source,
-                attention_role=self._resolve_attention_role(source),
-                reason=self._placement_reason(source),
+                candidate=candidate,
+                attention_role=self._resolve_attention_role(candidate),
+                reason=self._placement_reason(candidate),
             )
-            for source in self.registry.search(query)
+            for candidate in candidates
         )
         if self.budget_manager is not None:
             items = self.budget_manager.apply(items)
@@ -84,13 +86,13 @@ class ContextBuilder:
 
         return "\n\n".join(sections)
 
-    def _resolve_attention_role(self, source: ContextSource) -> AttentionRole:
-        if source.attention_role is not None:
-            return source.attention_role
-        return DEFAULT_ATTENTION_ROLES[source.type]
+    def _resolve_attention_role(self, candidate: ContextCandidate) -> AttentionRole:
+        if candidate.metadata.suggested_attention_role is not None:
+            return candidate.metadata.suggested_attention_role
+        return DEFAULT_ATTENTION_ROLES[candidate.metadata.type]
 
-    def _placement_reason(self, source: ContextSource) -> str:
-        role = self._resolve_attention_role(source)
+    def _placement_reason(self, candidate: ContextCandidate) -> str:
+        role = self._resolve_attention_role(candidate)
         if role == AttentionRole.FRONT_ANCHOR:
             return "Placed near the front because it carries durable rules or hard constraints."
         if role == AttentionRole.BACK_ANCHOR:

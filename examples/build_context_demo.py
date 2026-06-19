@@ -12,7 +12,7 @@ from contextops.core.models import (
     AttentionRole,
     ContextQuery,
     ContextScope,
-    ContextSource,
+    ContextCandidate,
     ContextType,
 )
 from contextops.core.budgeting import BudgetManager, ContextBudget
@@ -26,27 +26,27 @@ from contextops.core.registry import ContextRegistry
 def build_demo_registry() -> ContextRegistry:
     return ContextRegistry(
         [
-            ContextSource(
+            ContextCandidate.create(
                 id="rule_api_compat",
                 type=ContextType.RULE,
                 scope=ContextScope.PROJECT,
                 category="api_contract",
-                importance=0.95,
+                base_importance=0.95,
                 recency=0.4,
                 attention_role=AttentionRole.FRONT_ANCHOR,
                 source_uri="docs/api_contract.md",
                 content="Do not change the public payment API without an explicit migration note.",
             ),
-            ContextSource(
+            ContextCandidate.create(
                 id="doc_payment_retry",
                 type=ContextType.DOC,
                 scope=ContextScope.PROJECT,
                 category="payment_retry",
-                importance=0.8,
+                base_importance=0.8,
                 recency=0.6,
                 attention_role=AttentionRole.MIDDLE_SUPPORT,
                 source_uri="docs/payment_retry.md",
-                metadata={"duplicate_score": 0.2},
+                attributes={"duplicate_score": 0.2},
                 content=(
                     "Payment retries use exponential backoff and stop after three attempts. "
                     "Retryable errors include transient gateway timeouts and temporary network "
@@ -54,28 +54,28 @@ def build_demo_registry() -> ContextRegistry:
                     "authorization declines."
                 ),
             ),
-            ContextSource(
+            ContextCandidate.create(
                 id="conversation_old_retry_notes",
                 type=ContextType.CONVERSATION,
                 scope=ContextScope.SESSION,
                 category="payment_retry",
-                importance=0.55,
+                base_importance=0.55,
                 recency=0.3,
                 attention_role=AttentionRole.MIDDLE_SUPPORT,
                 source_uri="conversation/session-042",
-                metadata={"lifecycle_stage": "historical"},
+                attributes={"lifecycle_stage": "historical"},
                 content=(
                     "Earlier discussion noted that retry behavior changed after a gateway "
                     "timeout incident. The notes are useful background but should not crowd "
                     "out current task state."
                 ),
             ),
-            ContextSource(
+            ContextCandidate.create(
                 id="state_latest_failure",
                 type=ContextType.TASK_STATE,
                 scope=ContextScope.TASK,
                 category="test_failure",
-                importance=0.9,
+                base_importance=0.9,
                 recency=1.0,
                 attention_role=AttentionRole.BACK_ANCHOR,
                 source_uri="logs/test_failure.txt",
@@ -112,7 +112,7 @@ def main() -> None:
     print("Prioritized candidates:")
     for candidate in ranked_context:
         print(
-            f"- {candidate.source.id}: score={candidate.final_score:.2f} "
+            f"- {candidate.source_id}: score={candidate.final_score:.2f} "
             f"relevance={candidate.relevance_score:.2f} "
             f"reason={candidate.reason}"
         )
@@ -121,7 +121,7 @@ def main() -> None:
     for item in bundle.items:
         source = item.source
         print(
-            f"- {source.id} | {source.type.value} | "
+            f"- {source.id} | {item.candidate.metadata.type.value} | "
             f"{item.attention_role.value} | {source.source_uri}"
         )
     print()

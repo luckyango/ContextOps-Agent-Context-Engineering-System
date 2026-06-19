@@ -94,7 +94,7 @@ class BudgetManager:
             total_usage += final_chars
             budgeted_items.append(
                 ContextBundleItem(
-                    source=item.source,
+                    candidate=item.candidate,
                     attention_role=item.attention_role,
                     reason=item.reason,
                     action=action,
@@ -111,7 +111,7 @@ class BudgetManager:
     def _must_keep(self, item: ContextBundleItem) -> bool:
         return (
             item.attention_role == AttentionRole.FRONT_ANCHOR
-            and item.source.importance >= 0.9
+            and item.candidate.metadata.base_importance >= 0.9
         )
 
     def _should_summarize(

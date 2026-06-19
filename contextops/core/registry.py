@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from contextops.core.models import ContextQuery, ContextScope, ContextSource
+from contextops.core.models import ContextCandidate, ContextQuery, ContextScope
 
 
 VISIBLE_SCOPES: dict[ContextScope, set[ContextScope]] = {
@@ -31,48 +31,64 @@ VISIBLE_SCOPES: dict[ContextScope, set[ContextScope]] = {
 class ContextRegistry:
     """Stores and filters context sources by metadata."""
 
-    def __init__(self, sources: Iterable[ContextSource] | None = None) -> None:
-        self._sources: dict[str, ContextSource] = {}
-        for source in sources or ():
-            self.add(source)
+    def __init__(self, candidates: Iterable[ContextCandidate] | None = None) -> None:
+        self._candidates: dict[str, ContextCandidate] = {}
+        for candidate in candidates or ():
+            self.add(candidate)
 
-    def add(self, source: ContextSource) -> None:
-        if source.id in self._sources:
-            raise ValueError(f"Context source already exists: {source.id}")
-        self._sources[source.id] = source
+    def add(self, candidate: ContextCandidate) -> None:
+        if candidate.source.id in self._candidates:
+            raise ValueError(f"Context source already exists: {candidate.source.id}")
+        self._candidates[candidate.source.id] = candidate
 
-    def get(self, source_id: str) -> ContextSource:
+    def get(self, source_id: str) -> ContextCandidate:
         try:
-            return self._sources[source_id]
+            return self._candidates[source_id]
         except KeyError as exc:
             raise KeyError(f"Unknown context source: {source_id}") from exc
 
-    def list_sources(self) -> list[ContextSource]:
-        return list(self._sources.values())
+    def list_candidates(self) -> list[ContextCandidate]:
+        return list(self._candidates.values())
 
-    def search(self, query: ContextQuery) -> list[ContextSource]:
-        sources = self.list_sources()
+    def search(self, query: ContextQuery) -> list[ContextCandidate]:
+        candidates = self.list_candidates()
 
         if query.scope is not None:
             visible_scopes = VISIBLE_SCOPES[query.scope]
-            sources = [source for source in sources if source.scope in visible_scopes]
+            candidates = [
+                candidate
+                for candidate in candidates
+                if candidate.metadata.scope in visible_scopes
+            ]
 
         if query.types:
             allowed_types = set(query.types)
-            sources = [source for source in sources if source.type in allowed_types]
+            candidates = [
+                candidate
+                for candidate in candidates
+                if candidate.metadata.type in allowed_types
+            ]
 
         if query.categories:
             allowed_categories = set(query.categories)
-            sources = [
-                source for source in sources if source.category in allowed_categories
+            candidates = [
+                candidate
+                for candidate in candidates
+                if candidate.metadata.category in allowed_categories
             ]
 
-        sources = [
-            source for source in sources if source.importance >= query.min_importance
+        candidates = [
+            candidate
+            for candidate in candidates
+            if candidate.metadata.base_importance >= query.min_importance
         ]
 
         return sorted(
-            sources,
-            key=lambda source: (source.importance, source.recency, source.created_at),
+            candidates,
+            key=lambda candidate: (
+                candidate.metadata.base_importance,
+                candidate.metadata.recency,
+                candidate.source.created_at,
+            ),
             reverse=True,
         )

@@ -1,6 +1,6 @@
 import unittest
 
-from contextops.core.models import ContextQuery, ContextScope, ContextSource, ContextType
+from contextops.core.models import ContextQuery, ContextScope, ContextCandidate, ContextType
 from contextops.core.registry import ContextRegistry
 
 
@@ -8,27 +8,27 @@ class ContextRegistryTests(unittest.TestCase):
     def test_search_filters_by_scope_and_importance(self) -> None:
         registry = ContextRegistry(
             [
-                ContextSource(
+                ContextCandidate.create(
                     id="global_rule",
                     type=ContextType.RULE,
                     content="Always cite sources.",
                     scope=ContextScope.GLOBAL,
-                    importance=0.9,
+                    base_importance=0.9,
                 ),
-                ContextSource(
+                ContextCandidate.create(
                     id="task_state",
                     type=ContextType.TASK_STATE,
                     content="Latest test failed.",
                     scope=ContextScope.TASK,
-                    importance=0.8,
+                    base_importance=0.8,
                     recency=1.0,
                 ),
-                ContextSource(
+                ContextCandidate.create(
                     id="low_value_doc",
                     type=ContextType.DOC,
                     content="Old background note.",
                     scope=ContextScope.PROJECT,
-                    importance=0.2,
+                    base_importance=0.2,
                 ),
             ]
         )
@@ -46,12 +46,12 @@ class ContextRegistryTests(unittest.TestCase):
     def test_task_scope_can_see_project_context(self) -> None:
         registry = ContextRegistry(
             [
-                ContextSource(
+                ContextCandidate.create(
                     id="project_doc",
                     type=ContextType.DOC,
                     content="Payment retry design.",
                     scope=ContextScope.PROJECT,
-                    importance=0.8,
+                    base_importance=0.8,
                 )
             ]
         )
@@ -63,7 +63,7 @@ class ContextRegistryTests(unittest.TestCase):
         self.assertEqual(["project_doc"], [source.id for source in results])
 
     def test_add_rejects_duplicate_ids(self) -> None:
-        source = ContextSource(
+        source = ContextCandidate.create(
             id="rule",
             type=ContextType.RULE,
             content="Keep constraints visible.",

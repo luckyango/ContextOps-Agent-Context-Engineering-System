@@ -53,18 +53,15 @@ ATTENTION_ROLE_ORDER: tuple[AttentionRole, ...] = (
 
 @dataclass(frozen=True)
 class ContextSource:
-    """A typed unit of information that may enter an agent context window."""
+    """Raw context content and origin.
+
+    Task-specific interpretation lives outside the source. This keeps the same
+    text reusable across different context plans.
+    """
 
     id: str
-    type: ContextType
     content: str
-    scope: ContextScope = ContextScope.PROJECT
-    category: str = "general"
-    importance: float = 0.5
-    recency: float = 0.5
     source_uri: str | None = None
-    attention_role: AttentionRole | None = None
-    metadata: dict[str, Any] = field(default_factory=dict)
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
     def __post_init__(self) -> None:
@@ -72,10 +69,87 @@ class ContextSource:
             raise ValueError("ContextSource.id cannot be empty")
         if not self.content.strip():
             raise ValueError("ContextSource.content cannot be empty")
-        if not 0.0 <= self.importance <= 1.0:
-            raise ValueError("importance must be between 0.0 and 1.0")
+
+
+@dataclass(frozen=True)
+class ContextMetadata:
+    """Static source description used for filtering and baseline ranking."""
+
+    source_id: str
+    type: ContextType
+    scope: ContextScope = ContextScope.PROJECT
+    category: str = "general"
+    base_importance: float = 0.5
+    recency: float = 0.5
+    suggested_attention_role: AttentionRole | None = None
+    attributes: dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if not self.source_id.strip():
+            raise ValueError("ContextMetadata.source_id cannot be empty")
+        if not 0.0 <= self.base_importance <= 1.0:
+            raise ValueError("base_importance must be between 0.0 and 1.0")
         if not 0.0 <= self.recency <= 1.0:
             raise ValueError("recency must be between 0.0 and 1.0")
+
+
+@dataclass(frozen=True)
+class ContextCandidate:
+    """A source paired with static metadata for context selection."""
+
+    source: ContextSource
+    metadata: ContextMetadata
+
+    def __post_init__(self) -> None:
+        if self.source.id != self.metadata.source_id:
+            raise ValueError("ContextCandidate source and metadata ids must match")
+
+    @classmethod
+    def create(
+        cls,
+        *,
+        id: str,
+        type: ContextType,
+        content: str,
+        scope: ContextScope = ContextScope.PROJECT,
+        category: str = "general",
+        base_importance: float = 0.5,
+        recency: float = 0.5,
+        source_uri: str | None = None,
+        suggested_attention_role: AttentionRole | None = None,
+        attention_role: AttentionRole | None = None,
+        attributes: dict[str, Any] | None = None,
+    ) -> "ContextCandidate":
+        role = suggested_attention_role or attention_role
+        return cls(
+            source=ContextSource(
+                id=id,
+                content=content,
+                source_uri=source_uri,
+            ),
+            metadata=ContextMetadata(
+                source_id=id,
+                type=type,
+                scope=scope,
+                category=category,
+                base_importance=base_importance,
+                recency=recency,
+                suggested_attention_role=role,
+                attributes=attributes or {},
+            ),
+        )
+
+    @property
+    def id(self) -> str:
+        return self.source.id
+
+    @property
+    def content(self) -> str:
+        return self.source.content
+
+    @property
+    def source_uri(self) -> str | None:
+        return self.source.source_uri
 
 
 @dataclass(frozen=True)
@@ -99,7 +173,7 @@ class ContextQuery:
 class ContextBundleItem:
     """A selected source placed into a specific context-window region."""
 
-    source: ContextSource
+    candidate: ContextCandidate
     attention_role: AttentionRole
     reason: str
     action: ContextAction = ContextAction.KEEP
@@ -108,6 +182,10 @@ class ContextBundleItem:
     budget_reason: str = "Within budget."
     rendered_content: str | None = None
     compression_reason: str | None = None
+
+    @property
+    def source(self) -> ContextSource:
+        return self.candidate.source
 
     @property
     def content_for_render(self) -> str:

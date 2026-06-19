@@ -64,7 +64,7 @@ class CompressionEngine:
         compressed = self.compressor.compress(item.source.content, target_chars)
 
         return ContextBundleItem(
-            source=item.source,
+            candidate=item.candidate,
             attention_role=item.attention_role,
             reason=item.reason,
             action=item.action,

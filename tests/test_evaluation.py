@@ -6,14 +6,14 @@ from contextops.core.models import (
     ContextAction,
     ContextBundle,
     ContextBundleItem,
-    ContextSource,
+    ContextCandidate,
     ContextType,
 )
 
 
 class ContextEvaluatorTests(unittest.TestCase):
     def test_passes_when_required_sources_and_front_anchor_are_present(self) -> None:
-        source = ContextSource(
+        source = ContextCandidate.create(
             id="rule_api_compat",
             type=ContextType.RULE,
             content="Do not change the public API.",
@@ -22,7 +22,7 @@ class ContextEvaluatorTests(unittest.TestCase):
             task="Fix retry logic.",
             items=(
                 ContextBundleItem(
-                    source=source,
+                    candidate=source,
                     attention_role=AttentionRole.FRONT_ANCHOR,
                     reason="Hard constraint.",
                     action=ContextAction.KEEP,
@@ -60,7 +60,7 @@ class ContextEvaluatorTests(unittest.TestCase):
         self.assertIn("Missing required sources", result.notes[0])
 
     def test_fails_when_budget_is_exceeded(self) -> None:
-        source = ContextSource(
+        source = ContextCandidate.create(
             id="long_doc",
             type=ContextType.DOC,
             content="Long background.",
@@ -69,7 +69,7 @@ class ContextEvaluatorTests(unittest.TestCase):
             task="Fix retry logic.",
             items=(
                 ContextBundleItem(
-                    source=source,
+                    candidate=source,
                     attention_role=AttentionRole.MIDDLE_SUPPORT,
                     reason="Supporting evidence.",
                     action=ContextAction.KEEP,

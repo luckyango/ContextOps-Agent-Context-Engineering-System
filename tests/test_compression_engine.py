@@ -6,7 +6,7 @@ from contextops.core.models import (
     ContextAction,
     ContextBundle,
     ContextBundleItem,
-    ContextSource,
+    ContextCandidate,
     ContextType,
 )
 
@@ -21,13 +21,13 @@ class CompressionEngineTests(unittest.TestCase):
         self.assertEqual("First useful sentence.", compressed)
 
     def test_engine_compresses_summarize_items(self) -> None:
-        source = ContextSource(
+        source = ContextCandidate.create(
             id="doc",
             type=ContextType.DOC,
             content="First useful sentence. Second detail that should be omitted.",
         )
         item = ContextBundleItem(
-            source=source,
+            candidate=source,
             attention_role=AttentionRole.MIDDLE_SUPPORT,
             reason="Supporting evidence.",
             action=ContextAction.SUMMARIZE,
@@ -44,13 +44,13 @@ class CompressionEngineTests(unittest.TestCase):
         self.assertIsNotNone(compressed_item.compression_reason)
 
     def test_engine_keeps_non_summarize_items_unchanged(self) -> None:
-        source = ContextSource(
+        source = ContextCandidate.create(
             id="rule",
             type=ContextType.RULE,
             content="Critical rule.",
         )
         item = ContextBundleItem(
-            source=source,
+            candidate=source,
             attention_role=AttentionRole.FRONT_ANCHOR,
             reason="Hard constraint.",
             action=ContextAction.KEEP,

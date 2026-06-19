@@ -5,21 +5,21 @@ from contextops.core.models import (
     AttentionRole,
     ContextAction,
     ContextBundleItem,
-    ContextSource,
+    ContextCandidate,
     ContextType,
 )
 
 
 class BudgetManagerTests(unittest.TestCase):
     def test_marks_middle_context_for_summarization_when_role_budget_is_tight(self) -> None:
-        source = ContextSource(
+        source = ContextCandidate.create(
             id="long_doc",
             type=ContextType.DOC,
             content="Payment retry background. " * 20,
-            importance=0.7,
+            base_importance=0.7,
         )
         item = ContextBundleItem(
-            source=source,
+            candidate=source,
             attention_role=AttentionRole.MIDDLE_SUPPORT,
             reason="Supporting evidence.",
         )
@@ -36,14 +36,14 @@ class BudgetManagerTests(unittest.TestCase):
         self.assertLess(result.final_chars, result.original_chars)
 
     def test_keeps_high_importance_front_anchor_even_when_over_budget(self) -> None:
-        source = ContextSource(
+        source = ContextCandidate.create(
             id="hard_rule",
             type=ContextType.RULE,
             content="Do not change the public API. " * 10,
-            importance=0.95,
+            base_importance=0.95,
         )
         item = ContextBundleItem(
-            source=source,
+            candidate=source,
             attention_role=AttentionRole.FRONT_ANCHOR,
             reason="Hard constraint.",
         )
@@ -55,13 +55,13 @@ class BudgetManagerTests(unittest.TestCase):
         self.assertEqual(result.original_chars, result.final_chars)
 
     def test_summary_estimate_never_exceeds_original_length(self) -> None:
-        source = ContextSource(
+        source = ContextCandidate.create(
             id="short_doc",
             type=ContextType.DOC,
             content="Short support note.",
         )
         item = ContextBundleItem(
-            source=source,
+            candidate=source,
             attention_role=AttentionRole.MIDDLE_SUPPORT,
             reason="Supporting evidence.",
         )

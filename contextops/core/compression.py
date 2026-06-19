@@ -59,7 +59,8 @@ class CompressionPolicy:
                 reason="Kept as-is because high-importance front anchors carry hard constraints.",
             )
 
-        duplicate_score = float(source.metadata.get("duplicate_score", 0.0))
+        metadata = item.candidate.metadata
+        duplicate_score = float(metadata.attributes.get("duplicate_score", 0.0))
         if duplicate_score >= self.duplicate_threshold:
             return CompressionDecision(
                 should_compress=True,
@@ -67,7 +68,7 @@ class CompressionPolicy:
                 reason="Compress because this source overlaps heavily with other selected context.",
             )
 
-        lifecycle_stage = source.metadata.get("lifecycle_stage")
+        lifecycle_stage = metadata.attributes.get("lifecycle_stage")
         if lifecycle_stage in {"historical", "stale", "post_run"}:
             return CompressionDecision(
                 should_compress=True,
@@ -75,8 +76,8 @@ class CompressionPolicy:
                 reason="Compress because this source has moved from active state into history.",
             )
 
-        if source.type in {ContextType.CONVERSATION, ContextType.TOOL_RESULT}:
-            if source.recency < 0.9:
+        if metadata.type in {ContextType.CONVERSATION, ContextType.TOOL_RESULT}:
+            if metadata.recency < 0.9:
                 return CompressionDecision(
                     should_compress=True,
                     trigger=CompressionTrigger.SOURCE_TYPE,
@@ -102,5 +103,5 @@ class CompressionPolicy:
     def _is_hard_constraint(self, item: ContextBundleItem) -> bool:
         return (
             item.attention_role == AttentionRole.FRONT_ANCHOR
-            and item.source.importance >= 0.9
+            and item.candidate.metadata.base_importance >= 0.9
         )
