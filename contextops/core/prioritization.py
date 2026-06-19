@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from contextops.core.context_judging import LLMContextJudge
 from contextops.core.models import AttentionRole, ContextCandidate, ContextQuery, ContextScope
 
 
@@ -161,3 +162,45 @@ class ContextPrioritizer:
         if not signals:
             signals.append("low-priority supporting context")
         return "; ".join(signals)
+
+
+class LLMEnhancedContextPrioritizer(ContextPrioritizer):
+    """Ranks candidates with LLM judgments plus deterministic fallback signals."""
+
+    def __init__(
+        self,
+        judge: LLMContextJudge,
+        weights: PrioritizationWeights | None = None,
+    ) -> None:
+        super().__init__(weights)
+        self.judge = judge
+
+    def _score(self, query: ContextQuery, candidate: ContextCandidate) -> PrioritizedContext:
+        baseline = super()._score(query, candidate)
+        judgment = self.judge.judge(query, candidate)
+
+        if not judgment.should_include:
+            final_score = min(baseline.final_score, 0.2)
+        else:
+            final_score = (
+                0.45 * judgment.relevance
+                + 0.35 * judgment.task_importance
+                + 0.10 * baseline.scope_score
+                + 0.10 * self._attention_score(judgment.recommended_attention_role)
+                - self.weights.duplicate_penalty * baseline.duplicate_penalty
+            )
+        final_score = max(0.0, min(1.0, final_score))
+
+        reason = (
+            f"LLM judge: {judgment.reason}; "
+            f"baseline signals: {baseline.reason}"
+        )
+        return PrioritizedContext(
+            candidate=candidate,
+            final_score=final_score,
+            relevance_score=judgment.relevance,
+            scope_score=baseline.scope_score,
+            attention_score=self._attention_score(judgment.recommended_attention_role),
+            duplicate_penalty=baseline.duplicate_penalty,
+            reason=reason,
+        )

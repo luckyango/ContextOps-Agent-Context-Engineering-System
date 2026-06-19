@@ -12,9 +12,12 @@ from build_context_demo import build_demo_registry
 from contextops.core.budgeting import BudgetManager, ContextBudget
 from contextops.core.builder import ContextBuilder
 from contextops.core.compression_engine import CompressionEngine
+from contextops.core.context_judging import LLMContextJudge
 from contextops.core.evaluation import ContextEvaluator, EvaluationScenario
-from contextops.core.models import AttentionRole, ContextBundle, ContextQuery, ContextScope
-from contextops.core.prioritization import ContextPrioritizer
+from contextops.core.models import AttentionRole, ContextBundle, ContextScope
+from contextops.core.prioritization import LLMEnhancedContextPrioritizer
+from contextops.core.task_analysis import LLMTaskAnalyzer
+from contextops.llm.fake_client import FakeLLMClient
 
 
 def build_baseline_bundle(task: str) -> ContextBundle:
@@ -34,7 +37,12 @@ def main() -> None:
         front_anchor_source_ids=("rule_api_compat",),
         max_total_chars=300,
     )
-    query = ContextQuery(task=task, scope=ContextScope.TASK, min_importance=0.5)
+    llm_client = FakeLLMClient()
+    query = LLMTaskAnalyzer(llm_client).build_query(
+        task,
+        scope=ContextScope.TASK,
+        min_importance=0.5,
+    )
     registry = build_demo_registry()
 
     budget = ContextBudget(
@@ -49,7 +57,7 @@ def main() -> None:
     budgeted_builder = ContextBuilder(
         registry,
         BudgetManager(budget),
-        ContextPrioritizer(),
+        LLMEnhancedContextPrioritizer(LLMContextJudge(llm_client)),
     )
     budgeted_bundle = budgeted_builder.build(query)
     compressed_bundle = CompressionEngine().apply(budgeted_bundle)

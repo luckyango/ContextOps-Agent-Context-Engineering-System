@@ -10,7 +10,6 @@ if str(ROOT) not in sys.path:
 from contextops.core.models import (
     ATTENTION_ROLE_ORDER,
     AttentionRole,
-    ContextQuery,
     ContextScope,
     ContextCandidate,
     ContextType,
@@ -18,9 +17,12 @@ from contextops.core.models import (
 from contextops.core.budgeting import BudgetManager, ContextBudget
 from contextops.core.builder import ContextBuilder, ROLE_LABELS
 from contextops.core.compression_engine import CompressionEngine
-from contextops.core.prioritization import ContextPrioritizer
+from contextops.core.context_judging import LLMContextJudge
+from contextops.core.prioritization import LLMEnhancedContextPrioritizer
 from contextops.core.provenance import ProvenanceTracker
 from contextops.core.registry import ContextRegistry
+from contextops.core.task_analysis import LLMTaskAnalyzer
+from contextops.llm.fake_client import FakeLLMClient
 
 
 def build_demo_registry() -> ContextRegistry:
@@ -87,14 +89,25 @@ def build_demo_registry() -> ContextRegistry:
 
 def main() -> None:
     registry = build_demo_registry()
-    query = ContextQuery(
-        task="Fix payment retry logic without changing the public API.",
+    task = "Fix payment retry logic without changing the public API."
+    llm_client = FakeLLMClient()
+    task_analyzer = LLMTaskAnalyzer(llm_client)
+    task_analysis = task_analyzer.analyze(task)
+    query = task_analyzer.build_query(
+        task,
         scope=ContextScope.TASK,
         min_importance=0.5,
     )
 
     print("Task:")
     print(query.task)
+    print()
+    print("LLM task analysis:")
+    print(f"- task_type: {task_analysis.task_type}")
+    print(f"- domain: {task_analysis.domain}")
+    print(f"- hard_constraints: {', '.join(task_analysis.hard_constraints)}")
+    print(f"- needed_context_types: {', '.join(task_analysis.needed_context_types)}")
+    print(f"- retrieval_queries: {', '.join(task_analysis.retrieval_queries)}")
     print()
     budget = ContextBudget(
         total_chars=360,
@@ -104,7 +117,7 @@ def main() -> None:
             AttentionRole.BACK_ANCHOR: 120,
         },
     )
-    prioritizer = ContextPrioritizer()
+    prioritizer = LLMEnhancedContextPrioritizer(LLMContextJudge(llm_client))
     builder = ContextBuilder(registry, BudgetManager(budget), prioritizer)
     bundle = builder.build(query)
     compressed_bundle = CompressionEngine().apply(bundle)

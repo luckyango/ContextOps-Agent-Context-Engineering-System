@@ -10,6 +10,7 @@ the final context window:
 - source registration for rules, docs, memory, task state, tool results, and conversations
 - metadata-aware context retrieval
 - context prioritization beyond raw similarity
+- LLM-backed candidate judging for task-specific relevance and importance
 - budget-aware context construction
 - attention-aware layout optimization
 - compression policies and deterministic extractive compression
@@ -34,7 +35,11 @@ The AI context intelligence layer starts with an LLM-backed task analyzer that
 turns a raw task into hard constraints, success criteria, needed context types,
 risk keywords, and retrieval queries. Tests use a deterministic fake LLM client
 so local validation stays stable while the architecture is ready for a real LLM
-client.
+client. The same LLM interface now powers context candidate judging, so ranking
+can use model-estimated relevance, task importance, inclusion decisions, and
+recommended attention placement instead of relying only on lexical overlap.
+The build demo now routes the task through the LLM task analyzer before registry
+search, then uses LLM-backed candidate judging during prioritization.
 
 ## Compression Boundary
 
